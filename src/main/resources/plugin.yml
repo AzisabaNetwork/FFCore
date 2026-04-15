@@ -1,0 +1,20 @@
+name: FFCore
+version: '${version}'
+main: azuazu3939.ffcore.FFCore
+api-version: '1.15'
+depend:
+  - MythicMobs
+
+commands:
+  scale:
+    permission: FFCore.Command.Scale
+    description: "セットヘルススケールコマンド"
+  armors:
+    permission: FFCore.Command.Armors
+    description: "アーマー値確認"
+
+permissions:
+  FFCore.Command.Scale:
+    default: true
+  FFCore.Command.Armors:
+    default: true
