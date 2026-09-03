@@ -12,23 +12,21 @@ import org.jetbrains.annotations.NotNull;
 public class HealthRegenListener implements Listener {
 
     @EventHandler
-    public void onRegen(@NotNull EntityRegainHealthEvent e) {
-        if (!e.isCancelled()) {
-            if (e.getEntity() instanceof Player) {
-                Player p = (Player)e.getEntity();
-                ItemStack item = p.getInventory().getLeggings();
-                if (!MythicUtils.isMythicItem(item) || !MythicUtils.getMythicID(item).equalsIgnoreCase("FFGGR_Under_Boss_1_LootArmor1")) {
-                    return;
-                }
+    public void onRegen(@NotNull EntityRegainHealthEvent event) {
+        if (event.isCancelled() || !(event.getEntity() instanceof Player player)) {
+            return;
+        }
 
-                if (e.getRegainReason().equals(RegainReason.REGEN) || e.getRegainReason().equals(RegainReason.MAGIC_REGEN)) {
-                    e.setAmount(e.getAmount() * (double)1.5F);
-                }
+        ItemStack leggings = player.getInventory().getLeggings();
+        if (!MythicUtils.isMythicId(leggings, "FFGGR_Under_Boss_1_LootArmor1")) {
+            return;
+        }
 
-                if (e.getRegainReason().equals(RegainReason.EATING) || e.getRegainReason().equals(RegainReason.SATIATED)) {
-                    e.setAmount(e.getAmount() * (double)2.0F);
-                }
-            }
+        RegainReason reason = event.getRegainReason();
+        if (reason == RegainReason.REGEN || reason == RegainReason.MAGIC_REGEN) {
+            event.setAmount(event.getAmount() * 1.5);
+        } else if (reason == RegainReason.EATING || reason == RegainReason.SATIATED) {
+            event.setAmount(event.getAmount() * 2.0);
         }
     }
 }

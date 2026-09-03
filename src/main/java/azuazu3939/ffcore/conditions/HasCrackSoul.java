@@ -2,15 +2,14 @@ package azuazu3939.ffcore.conditions;
 
 import azuazu3939.ffcore.FFCore;
 import azuazu3939.ffcore.MythicUtils;
-import io.lumine.xikage.mythicmobs.adapters.AbstractEntity;
-import io.lumine.xikage.mythicmobs.adapters.bukkit.BukkitAdapter;
-import io.lumine.xikage.mythicmobs.io.MythicLineConfig;
-import io.lumine.xikage.mythicmobs.skills.SkillCondition;
-import io.lumine.xikage.mythicmobs.skills.conditions.IEntityCondition;
-import java.util.HashSet;
-import java.util.Set;
+import io.lumine.mythic.api.adapters.AbstractEntity;
+import io.lumine.mythic.api.config.MythicLineConfig;
+import io.lumine.mythic.api.skills.conditions.IEntityCondition;
+import io.lumine.mythic.bukkit.BukkitAdapter;
+import io.lumine.mythic.core.skills.SkillCondition;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -18,49 +17,60 @@ import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.HashSet;
+import java.util.Set;
+
 public class HasCrackSoul extends SkillCondition implements IEntityCondition {
 
-    private final FFCore core;
-    private final Set<Player> ctSet = new HashSet();
+    private final FFCore plugin;
+    private final NamespacedKey crackSoulKey;
+    private final Set<Player> cooldownPlayers = new HashSet<>();
 
-    public HasCrackSoul(FFCore core, @NotNull MythicLineConfig mlc) {
-        super(mlc.getLine());
-        this.core = core;
+    public HasCrackSoul(FFCore plugin, @NotNull MythicLineConfig config) {
+        super(config.getLine());
+        this.plugin = plugin;
+        this.crackSoulKey = new NamespacedKey(plugin, "crack_soul");
     }
 
+    @Override
     public boolean check(AbstractEntity abstractEntity) {
-        if (BukkitAdapter.adapt(abstractEntity) instanceof Player) {
-            Player p = (Player)BukkitAdapter.adapt(abstractEntity);
-            if (this.ctSet.contains(p)) {
+        Entity entity = BukkitAdapter.adapt(abstractEntity);
+        if (!(entity instanceof Player player)) {
+            return false;
+        }
+
+        if (this.cooldownPlayers.contains(player)) {
+            return true;
+        }
+
+        ItemStack mainHand = player.getInventory().getItemInMainHand();
+        if (!MythicUtils.isMythicId(mainHand, "FFGGR_Under_Boss_1_LootWeapon2")) {
+            return false;
+        }
+
+        ItemMeta meta = mainHand.getItemMeta();
+        if (meta == null) {
+            return false;
+        }
+
+        PersistentDataContainer container = meta.getPersistentDataContainer();
+        String rawCount = container.get(this.crackSoulKey, PersistentDataType.STRING);
+        if (rawCount == null) {
+            return false;
+        }
+
+        try {
+            double count = Double.parseDouble(rawCount);
+            if (count >= 1.0) {
+                count -= 1.0;
+                container.set(this.crackSoulKey, PersistentDataType.STRING, String.valueOf(count));
+                mainHand.setItemMeta(meta);
+
+                this.cooldownPlayers.add(player);
+                Bukkit.getScheduler().runTaskLaterAsynchronously(this.plugin, () -> this.cooldownPlayers.remove(player), 2L);
                 return true;
             }
-
-            ItemStack item = p.getInventory().getItemInMainHand();
-            if (!MythicUtils.isMythicItem(item) || !MythicUtils.getMythicID(item).equalsIgnoreCase("FFGGR_Under_Boss_1_LootWeapon2")) {
-                return false;
-            }
-
-            ItemMeta meta = item.getItemMeta();
-            PersistentDataContainer pc = meta.getPersistentDataContainer();
-            NamespacedKey key = new NamespacedKey(this.core, "crack_soul");
-            if (!pc.has(key, PersistentDataType.STRING)) {
-                return false;
-            }
-
-            String s = pc.get(key, PersistentDataType.STRING);
-            if (s == null) {
-                return false;
-            }
-
-            double count = Double.parseDouble(s);
-            if (count >= (double)1.0F) {
-                --count;
-                pc.set(key, PersistentDataType.STRING, String.valueOf(count));
-                item.setItemMeta(meta);
-                this.ctSet.add(p);
-                Bukkit.getScheduler().runTaskLaterAsynchronously(this.core, () -> this.ctSet.remove(p), 2L);
-                return true;
-            }
+        } catch (NumberFormatException ignored) {
         }
         return false;
     }

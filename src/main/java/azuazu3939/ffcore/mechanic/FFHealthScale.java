@@ -11,7 +11,7 @@ public class FFHealthScale {
         player.setHealthScaled(true);
         AttributeInstance attr = player.getAttribute(Attribute.GENERIC_MAX_HEALTH);
         if (attr != null) {
-            player.setHealthScale(attr.getValue() / (double)4.0F);
+            player.setHealthScale(attr.getValue() / 4.0);
         }
     }
 

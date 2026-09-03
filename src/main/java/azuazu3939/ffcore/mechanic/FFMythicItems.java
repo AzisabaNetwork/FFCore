@@ -1,75 +1,61 @@
 package azuazu3939.ffcore.mechanic;
 
-import io.lumine.xikage.mythicmobs.MythicMobs;
-import io.lumine.xikage.mythicmobs.util.jnbt.CompoundTag;
+import azuazu3939.ffcore.MythicUtils;
+import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.attribute.AttributeModifier.Operation;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.Map;
 
 public class FFMythicItems {
 
+    private final NamespacedKey ripperToughnessKey;
+    private static final Map<String, Double> RIPPER_MODIFIERS = Map.of(
+            "ripperC", 40.0,
+            "ripperC1", 80.0,
+            "ripperC2", 160.0,
+            "ripperC3", 300.0
+    );
+
+    public FFMythicItems(@NotNull Plugin plugin) {
+        this.ripperToughnessKey = new NamespacedKey(plugin, "ripper_armor_toughness");
+    }
+
     public void ripperC(@NotNull Player player) {
-        if (player.getInventory().getChestplate() != null && player.getInventory().getChestplate().hasItemMeta()) {
-            ItemStack item = player.getInventory().getChestplate();
-            CompoundTag tag = MythicMobs.inst().getVolatileCodeHandler().getItemHandler().getNBTData(item);
-            if (tag != null && tag.containsKey("MYTHIC_TYPE")) {
-                String string = tag.getString("MYTHIC_TYPE");
-                if (string.equals("ripperC")) {
-                    AttributeInstance attr = player.getAttribute(Attribute.GENERIC_ARMOR_TOUGHNESS);
-                    if (attr == null) {
-                        return;
-                    }
-                    for(AttributeModifier modifier : attr.getModifiers()) {
-                        if (modifier.getName().equals("ripperC.ArmorToughness")) {
-                            attr.removeModifier(modifier);
-                        }
-                    }
-                    attr.addModifier(new AttributeModifier("ripperC.ArmorToughness", (double)40.0F, Operation.ADD_NUMBER));
-                }
-
-                if (string.equals("ripperC1")) {
-                    AttributeInstance attr = player.getAttribute(Attribute.GENERIC_ARMOR_TOUGHNESS);
-                    if (attr == null) {
-                        return;
-                    }
-                    for(AttributeModifier modifier : attr.getModifiers()) {
-                        if (modifier.getName().equals("ripperC1.ArmorToughness")) {
-                            attr.removeModifier(modifier);
-                        }
-                    }
-                    attr.addModifier(new AttributeModifier("ripperC1.ArmorToughness", (double)80.0F, Operation.ADD_NUMBER));
-                }
-
-                if (string.equals("ripperC2")) {
-                    AttributeInstance attr = player.getAttribute(Attribute.GENERIC_ARMOR_TOUGHNESS);
-                    if (attr == null) {
-                        return;
-                    }
-                    for(AttributeModifier modifier : attr.getModifiers()) {
-                        if (modifier.getName().equals("ripperC2.ArmorToughness")) {
-                            attr.removeModifier(modifier);
-                        }
-                    }
-                    attr.addModifier(new AttributeModifier("ripperC2.ArmorToughness", (double)160.0F, Operation.ADD_NUMBER));
-                }
-
-                if (string.equals("ripperC3")) {
-                    AttributeInstance attr = player.getAttribute(Attribute.GENERIC_ARMOR_TOUGHNESS);
-                    if (attr == null) {
-                        return;
-                    }
-                    for(AttributeModifier modifier : attr.getModifiers()) {
-                        if (modifier.getName().equals("ripperC3.ArmorToughness")) {
-                            attr.removeModifier(modifier);
-                        }
-                    }
-                    attr.addModifier(new AttributeModifier("ripperC3.ArmorToughness", (double)300.0F, Operation.ADD_NUMBER));
-                }
-            }
+        ItemStack chestplate = player.getInventory().getChestplate();
+        String mythicId = MythicUtils.getMythicID(chestplate);
+        if (mythicId == null) {
+            return;
         }
+
+        Double toughnessValue = RIPPER_MODIFIERS.get(mythicId);
+        if (toughnessValue == null) {
+            return;
+        }
+
+        AttributeInstance attr = player.getAttribute(Attribute.GENERIC_ARMOR_TOUGHNESS);
+        if (attr == null) {
+            return;
+        }
+
+        AttributeModifier existing = attr.getModifier(this.ripperToughnessKey);
+        if (existing != null) {
+            attr.removeModifier(existing);
+        }
+
+        AttributeModifier modifier = new AttributeModifier(
+                this.ripperToughnessKey,
+                toughnessValue,
+                Operation.ADD_NUMBER,
+                EquipmentSlotGroup.CHEST
+        );
+        attr.addModifier(modifier);
     }
 }

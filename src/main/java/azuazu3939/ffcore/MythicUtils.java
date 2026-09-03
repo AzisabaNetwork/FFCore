@@ -1,48 +1,51 @@
 package azuazu3939.ffcore;
 
-import io.lumine.xikage.mythicmobs.MythicMobs;
-import io.lumine.xikage.mythicmobs.util.jnbt.CompoundTag;
-import net.minecraft.server.v1_15_R1.NBTTagCompound;
-import org.bukkit.craftbukkit.v1_15_R1.inventory.CraftItemStack;
+import io.lumine.mythic.bukkit.MythicBukkit;
+import io.lumine.mythic.core.items.MythicItem;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Contract;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Optional;
 
 public class MythicUtils {
 
     @Contract("null -> false")
-    public static boolean isMythicItem(ItemStack item) {
-        if (item != null && item.hasItemMeta() && item.getItemMeta() != null) {
-            CompoundTag tag = MythicMobs.inst().getVolatileCodeHandler().getItemHandler().getNBTData(item);
-            return tag != null && tag.containsKey("MYTHIC_TYPE");
-        } else {
+    public static boolean isMythicItem(@Nullable ItemStack item) {
+        if (item == null || item.getType().isAir()) {
             return false;
         }
+        return MythicBukkit.inst().getItemManager().isMythicItem(item);
     }
 
-    @Contract("null -> null")
-    public static @Nullable ItemStack getMythicItem(String s) {
-        return MythicMobs.inst().getItemManager().getItem(s).isPresent() ? MythicMobs.inst().getItemManager().getItemStack(s) : null;
-    }
-
-    @Contract("null, _ -> null")
-    public static @Nullable String getStringTag(@Nullable ItemStack stack, @NotNull String key) {
-        if (stack != null && !stack.getType().isAir()) {
-            NBTTagCompound tag = CraftItemStack.asNMSCopy(stack).getTag();
-            return tag == null ? null : tag.getString(key);
-        } else {
-            return null;
+    public static Optional<MythicItem> getMythicItem(@Nullable String mmid) {
+        if (mmid == null || mmid.isEmpty()) {
+            return Optional.empty();
+        }
+        try {
+            MythicBukkit inst = MythicBukkit.inst();
+            if (inst == null) {
+                return Optional.empty();
+            }
+            return inst.getItemManager().getItem(mmid);
+        } catch (Exception e) {
+            return Optional.empty();
         }
     }
 
     @Contract("null -> null")
-    public static String getMythicID(ItemStack item) {
-        if (item != null && item.hasItemMeta() && item.getItemMeta() != null) {
-            String s = getStringTag(item, "MYTHIC_TYPE");
-            return s == null ? null : s;
-        } else {
+    public static @Nullable String getMythicID(@Nullable ItemStack item) {
+        if (item == null || item.getType().isAir()) {
             return null;
         }
+        return MythicBukkit.inst().getItemManager().getMythicTypeFromItem(item);
+    }
+
+    @Contract("null, _ -> false")
+    public static boolean isMythicId(@Nullable ItemStack item, @Nullable String mythicId) {
+        if (mythicId == null || item == null || item.getType().isAir()) {
+            return false;
+        }
+        return mythicId.equalsIgnoreCase(getMythicID(item));
     }
 }

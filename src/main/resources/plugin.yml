@@ -1,7 +1,7 @@
 name: FFCore
 version: '${version}'
 main: azuazu3939.ffcore.FFCore
-api-version: '1.15'
+api-version: '1.21'
 depend:
   - MythicMobs
 

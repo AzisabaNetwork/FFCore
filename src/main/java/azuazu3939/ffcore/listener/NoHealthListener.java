@@ -1,11 +1,8 @@
 package azuazu3939.ffcore.listener;
 
 import azuazu3939.ffcore.FFCore;
-import java.util.HashMap;
-import java.util.Map;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
-import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Zombie;
 import org.bukkit.event.EventHandler;
@@ -18,70 +15,63 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.HashMap;
+import java.util.Map;
+
 public class NoHealthListener implements Listener {
 
-    private final FFCore core;
-    private final Map<Player, Integer> NO_HEAL_BUFF = new HashMap();
+    private final FFCore plugin;
+    private final NamespacedKey noHealKey;
+    private final Map<Player, Integer> noHealBuffMap = new HashMap<>();
 
-    public NoHealthListener(FFCore core) {
-        this.core = core;
+    public NoHealthListener(FFCore plugin) {
+        this.plugin = plugin;
+        this.noHealKey = new NamespacedKey(plugin, "no_heal");
     }
 
     @EventHandler
-    public void onJoin(@NotNull PlayerJoinEvent e) {
-        Player p = e.getPlayer();
-        this.NO_HEAL_BUFF.remove(p);
+    public void onJoin(@NotNull PlayerJoinEvent event) {
+        this.noHealBuffMap.remove(event.getPlayer());
     }
 
     @EventHandler
-    public void onDeath(@NotNull PlayerDeathEvent e) {
-        Player p = e.getEntity();
-        this.NO_HEAL_BUFF.remove(p);
+    public void onDeath(@NotNull PlayerDeathEvent event) {
+        this.noHealBuffMap.remove(event.getEntity());
     }
 
     @EventHandler
-    public void onChangeWorld(@NotNull PlayerChangedWorldEvent e) {
-        Player p = e.getPlayer();
-        this.NO_HEAL_BUFF.remove(p);
+    public void onChangeWorld(@NotNull PlayerChangedWorldEvent event) {
+        this.noHealBuffMap.remove(event.getPlayer());
     }
 
     @EventHandler
-    public void onHeal(@NotNull EntityRegainHealthEvent e) {
-        if (e.getEntity() instanceof Player && !e.isCancelled()) {
-            Player p = (Player)e.getEntity();
-            if (this.NO_HEAL_BUFF.containsKey(p)) {
-                double d = e.getAmount() / (double) this.NO_HEAL_BUFF.get(p);
-                e.setAmount(d);
-            }
+    public void onHeal(@NotNull EntityRegainHealthEvent event) {
+        if (event.isCancelled() || !(event.getEntity() instanceof Player player)) {
+            return;
+        }
+
+        Integer divider = this.noHealBuffMap.get(player);
+        if (divider != null && divider != 0) {
+            event.setAmount(event.getAmount() / (double) divider);
         }
     }
 
     @EventHandler
-    public void onDamaged(@NotNull EntityDamageByEntityEvent e) {
-        if (e.getEntity() instanceof Player && e.getDamager() instanceof Zombie) {
-            LivingEntity mob = (LivingEntity)e.getDamager();
-            NamespacedKey key = new NamespacedKey(this.core, "no_heal");
-            if (!mob.getPersistentDataContainer().has(key, PersistentDataType.STRING)) {
-                return;
-            }
-
-            String s = mob.getPersistentDataContainer().get(key, PersistentDataType.STRING);
-            if (s == null) {
-                return;
-            }
-
-            int i;
-            try {
-                i = Integer.getInteger(s);
-            } catch (Exception ex) {
-                ex.printStackTrace();
-                return;
-            }
-
-            Player p = (Player)e.getEntity();
-            this.NO_HEAL_BUFF.put(p, i);
-            Bukkit.getScheduler().runTaskLaterAsynchronously(this.core, () -> this.NO_HEAL_BUFF.remove(p), 100L);
+    public void onDamaged(@NotNull EntityDamageByEntityEvent event) {
+        if (!(event.getEntity() instanceof Player player) || !(event.getDamager() instanceof Zombie zombie)) {
+            return;
         }
 
+        String rawLevel = zombie.getPersistentDataContainer().get(this.noHealKey, PersistentDataType.STRING);
+        if (rawLevel == null) {
+            return;
+        }
+
+        try {
+            int level = Integer.parseInt(rawLevel);
+            this.noHealBuffMap.put(player, level);
+            Bukkit.getScheduler().runTaskLaterAsynchronously(this.plugin, () -> this.noHealBuffMap.remove(player), 100L);
+        } catch (NumberFormatException ignored) {
+        }
     }
 }

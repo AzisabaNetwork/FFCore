@@ -14,7 +14,6 @@ import azuazu3939.ffcore.listener.NoHealthListener;
 import azuazu3939.ffcore.listener.RevengeListener;
 import azuazu3939.ffcore.listener.WeakSignListener;
 import java.util.Objects;
-import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 

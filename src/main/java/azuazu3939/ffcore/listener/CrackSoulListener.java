@@ -2,10 +2,10 @@ package azuazu3939.ffcore.listener;
 
 import azuazu3939.ffcore.FFCore;
 import azuazu3939.ffcore.MythicUtils;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import org.bukkit.ChatColor;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.NamespacedKey;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -16,58 +16,59 @@ import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class CrackSoulListener implements Listener {
 
-    private final FFCore core;
+    private final NamespacedKey crackSoulKey;
 
-    public CrackSoulListener(FFCore core) {
-        this.core = core;
+    public CrackSoulListener(FFCore plugin) {
+        this.crackSoulKey = new NamespacedKey(plugin, "crack_soul");
     }
 
     @EventHandler
-    public void onClick(@NotNull InventoryClickEvent e) {
-        if (!e.isCancelled()) {
-            ItemStack item = e.getCurrentItem();
-            ItemStack stack = e.getCursor();
-            if (item != null && item.hasItemMeta()) {
-                this.setLore(item);
-            }
+    public void onClick(@NotNull InventoryClickEvent event) {
+        if (event.isCancelled()) {
+            return;
+        }
 
-            if (stack != null && stack.hasItemMeta()) {
-                this.setLore(stack);
-            }
+        ItemStack currentItem = event.getCurrentItem();
+        ItemStack cursorItem = event.getCursor();
 
+        if (currentItem != null && currentItem.hasItemMeta()) {
+            updateLore(currentItem);
+        }
+        if (cursorItem != null && cursorItem.hasItemMeta()) {
+            updateLore(cursorItem);
         }
     }
 
-    public void setLore(@NotNull ItemStack item) {
-        if (MythicUtils.isMythicItem(item) && MythicUtils.getMythicID(item).equalsIgnoreCase("FFGGR_Under_Boss_1_LootWeapon2")) {
-            ItemMeta meta = item.getItemMeta();
-            PersistentDataContainer pc = meta.getPersistentDataContainer();
-            NamespacedKey key = new NamespacedKey(this.core, "crack_soul");
-            if (pc.has(key, PersistentDataType.STRING)) {
-                String s = pc.get(key, PersistentDataType.STRING);
-                if (s != null) {
-                    double d = Double.parseDouble(s);
-                    List<String> list = new ArrayList<>();
-                    if (meta.hasLore()) {
-                        list = meta.getLore();
-                    }
+    public void updateLore(@NotNull ItemStack item) {
+        if (!MythicUtils.isMythicId(item, "FFGGR_Under_Boss_1_LootWeapon2")) {
+            return;
+        }
 
-                    List<String> removeList = new ArrayList<>();
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) {
+            return;
+        }
 
-                    for(String string : Objects.requireNonNull(list)) {
-                        if (string != null && string.contains("攻撃可能回数: ")) {
-                            removeList.add(string);
-                        }
-                    }
+        PersistentDataContainer container = meta.getPersistentDataContainer();
+        String rawCount = container.get(this.crackSoulKey, PersistentDataType.STRING);
+        if (rawCount == null) {
+            return;
+        }
 
-                    list.removeAll(removeList);
-                    list.add(list.size(), ChatColor.WHITE + "攻撃可能回数: " + ChatColor.AQUA + ChatColor.BOLD + d);
-                    meta.setLore(list);
-                    item.setItemMeta(meta);
-                }
-            }
+        try {
+            double count = Double.parseDouble(rawCount);
+            List<Component> lore = meta.lore() == null ? new ArrayList<>() : new ArrayList<>(meta.lore());
+            lore.removeIf(component -> PlainTextComponentSerializer.plainText().serialize(component).contains("攻撃可能回数: "));
+            lore.add(Component.text("攻撃可能回数: ", NamedTextColor.WHITE)
+                    .append(Component.text(String.valueOf(count), NamedTextColor.AQUA, TextDecoration.BOLD)));
+            meta.lore(lore);
+            item.setItemMeta(meta);
+        } catch (NumberFormatException ignored) {
         }
     }
 }

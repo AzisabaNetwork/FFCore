@@ -5,8 +5,8 @@ import azuazu3939.ffcore.mechanic.FFAttribute;
 import azuazu3939.ffcore.mechanic.FFHealthScale;
 import azuazu3939.ffcore.mechanic.FFMythicItems;
 import com.destroystokyo.paper.event.player.PlayerArmorChangeEvent;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -18,25 +18,27 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scoreboard.Objective;
-import org.bukkit.scoreboard.Scoreboard;
 import org.jetbrains.annotations.NotNull;
 
 public class FFListener implements Listener {
 
     private static final String FREE_FIELD_WORLD = "free_field";
-    private final FFCore core;
-    private final FFAttribute attribute = new FFAttribute();
-    private final FFHealthScale healthScale = new FFHealthScale();
-    private final FFMythicItems mythicItems = new FFMythicItems();
+    private final FFCore plugin;
+    private final FFAttribute attribute;
+    private final FFHealthScale healthScale;
+    private final FFMythicItems mythicItems;
 
-    public FFListener(FFCore core) {
-        this.core = core;
+    public FFListener(FFCore plugin) {
+        this.plugin = plugin;
+        this.attribute = new FFAttribute(plugin);
+        this.healthScale = new FFHealthScale();
+        this.mythicItems = new FFMythicItems(plugin);
     }
 
     @EventHandler
     public void onJoin(@NotNull PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        Bukkit.getScheduler().runTaskLater(this.core, () -> this.refreshPlayerState(player), 40L);
+        Bukkit.getScheduler().runTaskLater(this.plugin, () -> this.refreshPlayerState(player), 40L);
     }
 
     @EventHandler
@@ -44,7 +46,7 @@ public class FFListener implements Listener {
         Player player = event.getPlayer();
         if (this.isInFreeField(player)) {
             this.applyFreeFieldState(player);
-            Bukkit.getScheduler().runTaskLater(this.core, () -> {
+            Bukkit.getScheduler().runTaskLater(this.plugin, () -> {
                 if (!this.isInFreeField(player)) {
                     return;
                 }
@@ -59,33 +61,32 @@ public class FFListener implements Listener {
         }
     }
 
-    public void setActionBar(final @NotNull Player player) {
-        (new BukkitRunnable() {
+    public void setActionBar(@NotNull Player player) {
+        new BukkitRunnable() {
+            @Override
             public void run() {
-                if (player.isOnline() && FFListener.this.isInFreeField(player)) {
-                    AttributeInstance attr = player.getAttribute(Attribute.GENERIC_MAX_HEALTH);
-                    if (attr != null) {
-                        int hp = (int)attr.getValue();
-                        int mana = 0;
-                        Objective objective = player.getScoreboard().getObjective("mana");
-                        if (objective != null) {
-                            Scoreboard scoreboard = objective.getScoreboard();
-                            if (scoreboard != null) {
-                                for(String name : scoreboard.getEntries()) {
-                                    if (name.equals(player.getName())) {
-                                        mana = objective.getScore(name).getScore();
-                                    }
-                                }
-
-                                player.sendActionBar(ChatColor.translateAlternateColorCodes('&', "&a体力&f " + (int)player.getHealth() + "/" + hp + " &bMana&f " + mana));
-                            }
-                        }
-                    }
-                } else {
-                    this.cancel();
+                if (!player.isOnline() || !isInFreeField(player)) {
+                    cancel();
+                    return;
                 }
+
+                AttributeInstance healthAttr = player.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+                if (healthAttr == null) {
+                    return;
+                }
+
+                int maxHealth = (int) healthAttr.getValue();
+                int currentHealth = (int) player.getHealth();
+                int mana = 0;
+
+                Objective manaObjective = player.getScoreboard().getObjective("mana");
+                if (manaObjective != null) {
+                    mana = manaObjective.getScore(player.getName()).getScore();
+                }
+
+                player.sendActionBar(LegacyComponentSerializer.legacyAmpersand().deserialize("&a体力&f " + currentHealth + "/" + maxHealth + " &bMana&f " + mana));
             }
-        }).runTaskTimer(this.core, 20L, 40L);
+        }.runTaskTimer(this.plugin, 20L, 40L);
     }
 
     @EventHandler

@@ -1,48 +1,55 @@
 package azuazu3939.ffcore;
 
-import io.lumine.xikage.mythicmobs.adapters.AbstractEntity;
-import io.lumine.xikage.mythicmobs.adapters.bukkit.BukkitAdapter;
-import io.lumine.xikage.mythicmobs.io.MythicLineConfig;
-import io.lumine.xikage.mythicmobs.skills.ITargetedEntitySkill;
-import io.lumine.xikage.mythicmobs.skills.SkillMechanic;
-import io.lumine.xikage.mythicmobs.skills.SkillMetadata;
-import org.bukkit.Bukkit;
+import io.lumine.mythic.api.adapters.AbstractEntity;
+import io.lumine.mythic.api.config.MythicLineConfig;
+import io.lumine.mythic.api.skills.ITargetedEntitySkill;
+import io.lumine.mythic.api.skills.SkillMetadata;
+import io.lumine.mythic.api.skills.SkillResult;
+import io.lumine.mythic.bukkit.BukkitAdapter;
+import io.lumine.mythic.core.skills.SkillExecutor;
+import io.lumine.mythic.core.skills.SkillMechanic;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Entity;
+import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
 
 public class AddTeam extends SkillMechanic implements ITargetedEntitySkill {
 
-    private final FFCore core;
-    private final String get;
-    private final String drop;
+    private final FFCore plugin;
+    private final String dropPer;
+    private final String dropType;
+    private final NamespacedKey teamKey;
+    private final NamespacedKey dropPerKey;
+    private final NamespacedKey dropKey;
 
-    public AddTeam(FFCore core, @NotNull MythicLineConfig mlc) {
-        super(mlc.getLine(), mlc);
-        this.core = core;
-        this.get = mlc.getString(new String[]{"a", "v", "amount", "value"}, "400000", new String[0]);
-        this.drop = mlc.getString(new String[]{"d", "drop", "t", "type"}, "ffooban", new String[0]);
+    public AddTeam(SkillExecutor manager, FFCore plugin, @NotNull MythicLineConfig config) {
+        super(manager, null, config.getLine(), config);
+        this.plugin = plugin;
+        this.dropPer = config.getString(new String[]{"a", "v", "amount", "value"}, "400000");
+        this.dropType = config.getString(new String[]{"d", "drop", "t", "type"}, "ffooban");
+        this.teamKey = new NamespacedKey(plugin, "team");
+        this.dropPerKey = new NamespacedKey(plugin, "drop_per");
+        this.dropKey = new NamespacedKey(plugin, "drop");
     }
 
-    public boolean castAtEntity(SkillMetadata skillMetadata, AbstractEntity abstractEntity) {
-        if (abstractEntity == null) {
-            Bukkit.getLogger().warning("Casterがnullです。MythicMobsをリロードしてください。");
-            return false;
-        } else {
-            Entity entity = BukkitAdapter.adapt(abstractEntity);
-            if (entity == null) {
-                return false;
-            } else {
-                String s = entity.getUniqueId().toString().substring(0, 10);
-                NamespacedKey key = new NamespacedKey(this.core, "team");
-                entity.getPersistentDataContainer().set(key, PersistentDataType.STRING, s);
-                NamespacedKey key2 = new NamespacedKey(this.core, "drop_per");
-                entity.getPersistentDataContainer().set(key2, PersistentDataType.STRING, this.get);
-                NamespacedKey key3 = new NamespacedKey(this.core, "drop");
-                entity.getPersistentDataContainer().set(key3, PersistentDataType.STRING, this.drop);
-                return true;
-            }
+    @Override
+    public SkillResult castAtEntity(SkillMetadata skillMetadata, AbstractEntity target) {
+        if (target == null) {
+            this.plugin.getLogger().warning("Casterがnullです。MythicMobsをリロードしてください。");
+            return SkillResult.INVALID_TARGET;
         }
+
+        Entity entity = BukkitAdapter.adapt(target);
+        if (entity == null) {
+            return SkillResult.INVALID_TARGET;
+        }
+
+        String teamId = entity.getUniqueId().toString().substring(0, 10);
+        PersistentDataContainer container = entity.getPersistentDataContainer();
+        container.set(this.teamKey, PersistentDataType.STRING, teamId);
+        container.set(this.dropPerKey, PersistentDataType.STRING, this.dropPer);
+        container.set(this.dropKey, PersistentDataType.STRING, this.dropType);
+        return SkillResult.SUCCESS;
     }
 }

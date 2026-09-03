@@ -1,7 +1,8 @@
 package azuazu3939.ffcore.listener;
 
-import io.lumine.xikage.mythicmobs.MythicMobs;
-import io.lumine.xikage.mythicmobs.api.bukkit.events.MythicMobDeathEvent;
+import io.lumine.mythic.bukkit.MythicBukkit;
+import io.lumine.mythic.bukkit.events.MythicMobDeathEvent;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -9,6 +10,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.scoreboard.Criteria;
 import org.bukkit.scoreboard.DisplaySlot;
 import org.bukkit.scoreboard.Objective;
 import org.bukkit.scoreboard.RenderType;
@@ -19,68 +21,53 @@ import org.jetbrains.annotations.NotNull;
 public class FFGGRListener implements Listener {
 
     @EventHandler
-    public void onJoin(@NotNull PlayerJoinEvent e) {
-        Player p = e.getPlayer();
-        p.getScoreboard().clearSlot(DisplaySlot.SIDEBAR);
+    public void onJoin(@NotNull PlayerJoinEvent event) {
+        event.getPlayer().getScoreboard().clearSlot(DisplaySlot.SIDEBAR);
     }
 
     @EventHandler
-    public void onMMDeath(@NotNull MythicMobDeathEvent e) {
-        if (e.getMobType().getInternalName().toLowerCase().contains("ffggr") || e.getMobType().getInternalName().toLowerCase().contains("rapid")) {
-            Scoreboard scoreboard = Bukkit.getScoreboardManager().getMainScoreboard();
-            Objective obj = scoreboard.getObjective("ffggr_under");
-            if (obj == null) {
-                obj = scoreboard.registerNewObjective("ffggr_under", "count", "蓄積値", RenderType.INTEGER);
-            }
-
-            Score score = obj.getScore("レイド開催値は3000です");
-            int count = 0;
-            if (score.isScoreSet()) {
-                count = score.getScore();
-            }
-
-            ++count;
-            if (this.isFFGGRServer()) {
-                ++count;
-            }
-
-            score.setScore(count);
-            if (e.getKiller() instanceof Player) {
-                if (obj.getScoreboard() == null) {
-                    return;
-                }
-
-                obj.setDisplaySlot(DisplaySlot.SIDEBAR);
-                Player p = (Player)e.getKiller();
-                p.setScoreboard(obj.getScoreboard());
-            }
-
-            if (count >= 3000) {
-                score.setScore(0);
-                Bukkit.broadcastMessage("FFGGR拠点の門の中から、異音がする…！");
-                World w = Bukkit.getWorld("free_field");
-                if (w == null) {
-                    return;
-                }
-
-                MythicMobs.inst().getMobManager().spawnMob("FFGGR_Under_Boss_1_Spawn", new Location(w, (double)-318.0F, (double)12.0F, (double)2668.0F));
-            }
+    public void onMythicMobDeath(@NotNull MythicMobDeathEvent event) {
+        String internalName = event.getMobType().getInternalName().toLowerCase();
+        if (!internalName.contains("ffggr") && !internalName.contains("rapid")) {
+            return;
         }
 
+        Scoreboard scoreboard = Bukkit.getScoreboardManager().getMainScoreboard();
+        Objective objective = scoreboard.getObjective("ffggr_under");
+        if (objective == null) {
+            objective = scoreboard.registerNewObjective("ffggr_under", Criteria.create("count"), Component.text("蓄積値"), RenderType.INTEGER);
+        }
+
+        Score score = objective.getScore("レイド開催値は3000です");
+        int count = score.isScoreSet() ? score.getScore() : 0;
+        count++;
+        if (isFFGGRServer()) {
+            count++;
+        }
+        score.setScore(count);
+
+        if (event.getKiller() instanceof Player player) {
+            objective.setDisplaySlot(DisplaySlot.SIDEBAR);
+            player.setScoreboard(scoreboard);
+        }
+
+        if (count >= 3000) {
+            score.setScore(0);
+            Bukkit.broadcast(Component.text("FFGGR拠点の門の中から、異音がする…！"));
+            World world = Bukkit.getWorld("free_field");
+            if (world != null) {
+                MythicBukkit.inst().getMobManager().spawnMob("FFGGR_Under_Boss_1_Spawn", new Location(world, -318.0, 12.0, 2668.0));
+            }
+        }
     }
 
     public boolean isFFGGRServer() {
         Scoreboard scoreboard = Bukkit.getScoreboardManager().getMainScoreboard();
-        Objective obj = scoreboard.getObjective("ffggr");
-        if (obj == null) {
+        Objective objective = scoreboard.getObjective("ffggr");
+        if (objective == null) {
             return false;
-        } else {
-            Score score = obj.getScore("__GLOBAL__");
-            if (!score.isScoreSet()) {
-                return false;
-            } else {
-                return score.getScore() == 1;
-            }
         }
+        Score score = objective.getScore("__GLOBAL__");
+        return score.isScoreSet() && score.getScore() == 1;
     }
 }

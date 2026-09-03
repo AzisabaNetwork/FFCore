@@ -1,43 +1,44 @@
 package azuazu3939.ffcore.mechanic;
 
 import azuazu3939.ffcore.FFCore;
-import io.lumine.xikage.mythicmobs.adapters.AbstractEntity;
-import io.lumine.xikage.mythicmobs.adapters.bukkit.BukkitAdapter;
-import io.lumine.xikage.mythicmobs.io.MythicLineConfig;
-import io.lumine.xikage.mythicmobs.skills.ITargetedEntitySkill;
-import io.lumine.xikage.mythicmobs.skills.SkillMechanic;
-import io.lumine.xikage.mythicmobs.skills.SkillMetadata;
-import org.bukkit.Bukkit;
+import io.lumine.mythic.api.adapters.AbstractEntity;
+import io.lumine.mythic.api.config.MythicLineConfig;
+import io.lumine.mythic.api.skills.ITargetedEntitySkill;
+import io.lumine.mythic.api.skills.SkillMetadata;
+import io.lumine.mythic.api.skills.SkillResult;
+import io.lumine.mythic.bukkit.BukkitAdapter;
+import io.lumine.mythic.core.skills.SkillExecutor;
+import io.lumine.mythic.core.skills.SkillMechanic;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Entity;
-import org.bukkit.persistence.PersistentDataContainer;
-import org.bukkit.persistence.PersistentDataType;
+import org.jetbrains.annotations.NotNull;
 
 public class NoHeal extends SkillMechanic implements ITargetedEntitySkill {
 
-    private final FFCore core;
-    private final Integer level;
+    private final FFCore plugin;
+    private final int level;
+    private final NamespacedKey noHealKey;
 
-    public NoHeal(FFCore core, MythicLineConfig mlc) {
-        super(mlc.getLine(), mlc);
-        this.core = core;
-        this.level = mlc.getInteger(new String[]{"l", "level", "Level"}, 0);
+    public NoHeal(SkillExecutor manager, FFCore plugin, @NotNull MythicLineConfig config) {
+        super(manager, null, config.getLine(), config);
+        this.plugin = plugin;
+        this.level = config.getInteger(new String[]{"l", "level", "Level"}, 0);
+        this.noHealKey = new NamespacedKey(plugin, "no_heal");
     }
 
-    public boolean castAtEntity(SkillMetadata skillMetadata, AbstractEntity abstractEntity) {
-        if (abstractEntity == null) {
-            Bukkit.getLogger().warning("Casterがnullです。MythicMobsをリロードしてください。");
-            return false;
-        } else {
-            Entity entity = BukkitAdapter.adapt(abstractEntity);
-            if (entity == null) {
-                return false;
-            } else {
-                PersistentDataContainer pd = entity.getPersistentDataContainer();
-                NamespacedKey key = new NamespacedKey(this.core, "no_heal");
-                pd.set(key, PersistentDataType.STRING, String.valueOf(this.level));
-                return true;
-            }
+    @Override
+    public SkillResult castAtEntity(SkillMetadata skillMetadata, AbstractEntity target) {
+        if (target == null) {
+            this.plugin.getLogger().warning("Casterがnullです。MythicMobsをリロードしてください。");
+            return SkillResult.INVALID_TARGET;
         }
+
+        Entity entity = BukkitAdapter.adapt(target);
+        if (entity == null) {
+            return SkillResult.INVALID_TARGET;
+        }
+
+        entity.getPersistentDataContainer().set(this.noHealKey, org.bukkit.persistence.PersistentDataType.STRING, String.valueOf(this.level));
+        return SkillResult.SUCCESS;
     }
 }
